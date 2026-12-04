@@ -3,7 +3,7 @@ package com.lingmu0.JeiPlusPlusMod.client;
 import mezz.jei.api.registration.IAdvancedRegistration;
 import mezz.jei.api.helpers.IGuiHelper;
 
-/** Loaded only when the installed JEI supports interaction-based recipe buttons. */
+/** Loaded only when the installed JEI supports registering extra recipe buttons. */
 final class JeiNativeRecipeButtons {
     private JeiNativeRecipeButtons() {}
 

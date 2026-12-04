@@ -10,6 +10,8 @@ import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.resources.ResourceLocation;
 import com.lingmu0.JeiPlusPlusMod.JeiPlusPlus;
 
+import java.util.Arrays;
+
 /** Registers the directory category with JEI when the optional dependency is present. */
 @JeiPlugin
 public final class DirectoryRecipePlugin implements IModPlugin {
@@ -38,13 +40,16 @@ public final class DirectoryRecipePlugin implements IModPlugin {
     @Override
     public void registerAdvanced(IAdvancedRegistration registration) {
         nativeRecipeButtons = false;
-        try {
-            Class.forName("mezz.jei.common.input.IInputTarget", false, getClass().getClassLoader());
-        } catch (ClassNotFoundException absent) {
+        if (!supportsRecipeButtonFactories()) {
             return;
         }
         JeiNativeRecipeButtons.register(registration);
         nativeRecipeButtons = true;
+    }
+
+    static boolean supportsRecipeButtonFactories() {
+        return Arrays.stream(IAdvancedRegistration.class.getMethods())
+            .anyMatch(method -> method.getName().equals("addRecipeButtonFactory"));
     }
 
     public static boolean usesNativeRecipeButtons() {

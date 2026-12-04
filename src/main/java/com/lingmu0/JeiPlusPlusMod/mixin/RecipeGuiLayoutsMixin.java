@@ -3,6 +3,7 @@ package com.lingmu0.JeiPlusPlusMod.mixin;
 import com.lingmu0.JeiPlusPlusMod.JeiPlusPlusConfig;
 import com.lingmu0.JeiPlusPlusMod.client.CreativeTabGridCompat;
 import com.lingmu0.JeiPlusPlusMod.client.DirectoryIngredientElement;
+import com.lingmu0.JeiPlusPlusMod.client.RecipeTreeOverlay;
 import mezz.jei.api.gui.inputs.RecipeSlotUnderMouse;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.gui.input.IClickableIngredientInternal;
@@ -12,6 +13,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
@@ -21,20 +23,21 @@ import java.util.Optional;
 @Mixin(value = RecipeGuiLayouts.class, remap = false)
 public abstract class RecipeGuiLayoutsMixin {
     @Inject(method = "drawTooltips", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
-    private void jeiPlusPlus$hideRecipeTooltipsWhileSelectorOpen(
+    private void jeiPlusPlus$drawRecipeButtonTooltip(
         GuiGraphics graphics,
         int mouseX,
         int mouseY,
-        org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci
+        CallbackInfo ci
     ) {
-        if (CreativeTabGridCompat.isAnySelectorOpen()) {
+        if (CreativeTabGridCompat.isAnySelectorOpen()
+            || RecipeTreeOverlay.drawTooltip((RecipeGuiLayouts) (Object) this, graphics, mouseX, mouseY)) {
             ci.cancel();
         }
     }
 
     @Inject(method = "getWidth", at = @At("RETURN"), cancellable = true, remap = false)
     private void jeiPlusPlus$reserveRecipeTreeWidth(CallbackInfoReturnable<Integer> cir) {
-        int extra = com.lingmu0.JeiPlusPlusMod.client.RecipeTreeOverlay.extraWidth(
+        int extra = RecipeTreeOverlay.extraWidth(
             (RecipeGuiLayouts) (Object) this,
             cir.getReturnValue()
         );
@@ -50,7 +53,7 @@ public abstract class RecipeGuiLayoutsMixin {
         int mouseY,
         CallbackInfoReturnable<Optional<IRecipeLayoutDrawable<?>>> cir
     ) {
-        com.lingmu0.JeiPlusPlusMod.client.RecipeTreeOverlay.draw((RecipeGuiLayouts) (Object) this, guiGraphics, mouseX, mouseY);
+        RecipeTreeOverlay.draw((RecipeGuiLayouts) (Object) this, guiGraphics, mouseX, mouseY);
     }
 
     /** JEI 15.20 and older kept the click target helper in this class. */

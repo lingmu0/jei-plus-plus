@@ -1,10 +1,15 @@
 package com.lingmu0.JeiPlusPlusMod.client;
+
+import net.minecraft.client.renderer.Rect2i;
+
 import java.lang.reflect.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class JeiInputBridgeTest {
     public static void main(String[] args) throws Exception {
+        verifyRecipeButtonRegistration();
+        verifyLegacyButtonAreas();
         Method factory = JeiReflectionCompat.class.getDeclaredMethod("mouseOverable", java.util.function.BiPredicate.class);
         factory.setAccessible(true);
         java.util.function.BiPredicate<Double, Double> expected = (x, y) -> x == 7.0 && y == 8.0;
@@ -24,14 +29,6 @@ public final class JeiInputBridgeTest {
         });
         Class<?> api = target.getClass().getInterfaces()[0];
         boolean modern = api.getName().endsWith("IInputTarget");
-        if (!modern) {
-            Class<?> pluginType = Class.forName("com.lingmu0.JeiPlusPlusMod.client.DirectoryRecipePlugin");
-            Class<?> registrationType = Class.forName("mezz.jei.api.registration.IAdvancedRegistration");
-            Object plugin = pluginType.getConstructor().newInstance();
-            pluginType.getMethod("registerAdvanced", registrationType).invoke(plugin, new Object[]{null});
-            if ((boolean) pluginType.getMethod("usesNativeRecipeButtons").invoke(null)) throw new AssertionError("Legacy JEI must retain its overlay");
-            System.out.println("JEI legacy recipe button fallback checks passed");
-        }
         Method begin = Arrays.stream(api.getMethods()).filter(m -> m.getName().equals(modern ? "beginInput" : "handleUserInput")).findFirst().orElseThrow();
         Object[] inputArgs = new Object[begin.getParameterCount()];
         if (!modern) inputArgs[inputArgs.length - 2] = legacyInput(begin.getParameterTypes()[inputArgs.length - 2]);
@@ -59,7 +56,46 @@ public final class JeiInputBridgeTest {
         System.out.println("JEI input compatibility checks passed against " + api.getName());
     }
 
-    /** Use a real legacy IMMEDIATE event; CombinedInputHandler reads its phase. */
+    private static void verifyRecipeButtonRegistration() throws Exception {
+        boolean hasFactories;
+        try {
+            Class.forName("mezz.jei.api.recipe.advanced.IRecipeButtonControllerFactory", false,
+                JeiInputBridgeTest.class.getClassLoader());
+            hasFactories = true;
+        } catch (ClassNotFoundException ignored) {
+            hasFactories = false;
+        }
+        if (DirectoryRecipePlugin.supportsRecipeButtonFactories() != hasFactories) {
+            throw new AssertionError("Incorrect recipe button routing for installed JEI");
+        }
+        if (!hasFactories) {
+            new DirectoryRecipePlugin().registerAdvanced(null);
+            if (DirectoryRecipePlugin.usesNativeRecipeButtons()) throw new AssertionError("Missing legacy button fallback");
+        }
+    }
+
+    private static void verifyLegacyButtonAreas() {
+        Rect2i recipe = new Rect2i(20, 30, 100, 60);
+        Rect2i transfer = new Rect2i(102, 47, 13, 13);
+        Rect2i bookmark = new Rect2i(102, 32, 13, 13);
+
+        // JEI 15.20 still reserves the bookmark's position when transfer is hidden.
+        requirePosition(RecipeTreeOverlay.findButtonArea(recipe, 64, transfer, false, bookmark, 0), 122, 77);
+        requirePosition(RecipeTreeOverlay.findButtonArea(recipe, 64, transfer, false, bookmark, 1), 122, 47);
+        requirePosition(RecipeTreeOverlay.findButtonArea(recipe, 64, transfer, true, bookmark, 0), 122, 47);
+        requirePosition(RecipeTreeOverlay.findButtonArea(recipe, 64, transfer, true, null, 0), 122, 62);
+
+        Rect2i shortRecipe = new Rect2i(20, 30, 100, 13);
+        Rect2i shortTransfer = new Rect2i(102, 0, 13, 13);
+        requirePosition(RecipeTreeOverlay.findButtonArea(shortRecipe, 13, shortTransfer, true, null, 0), 137, 30);
+        System.out.println("JEI button API detection and legacy button positions passed");
+    }
+
+    private static void requirePosition(Rect2i area, int x, int y) {
+        if (area.getX() != x || area.getY() != y || area.getWidth() != 13 || area.getHeight() != 13) {
+            throw new AssertionError("Unexpected recipe button bounds at " + area.getX() + ", " + area.getY());
+        }
+    }
 
     /** Use a real legacy IMMEDIATE event; CombinedInputHandler reads its phase. */
     private static Object legacyInput(Class<?> type) throws Exception {
