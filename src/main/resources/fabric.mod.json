@@ -20,6 +20,9 @@
     ],
     "client": [
       "com.lingmu0.JeiPlusPlusMod.JeiPlusPlusClient"
+    ],
+    "jei_mod_plugin": [
+      "com.lingmu0.JeiPlusPlusMod.client.DirectoryRecipePlugin"
     ]
   },
   "mixins": [

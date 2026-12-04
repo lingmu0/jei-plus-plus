@@ -25,6 +25,8 @@ tasks.register('verifyFabricJar') {
             assert !metadata.depends.jei : 'JEI must not become a mandatory dedicated-server dependency'
             assert !archive.getEntry('META-INF/mods.toml')
             assert !archive.getEntry('META-INF/neoforge.mods.toml')
+            assert metadata.entrypoints.jei_mod_plugin?.contains('com.lingmu0.JeiPlusPlusMod.client.DirectoryRecipePlugin') :
+                'Fabric JEI plugin entrypoint is missing'
             metadata.entrypoints.values().flatten().each { entrypoint ->
                 assert archive.getEntry(entrypoint.replace('.', '/') + '.class') : entrypoint
             }

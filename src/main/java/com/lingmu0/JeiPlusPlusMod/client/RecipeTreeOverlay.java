@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -24,10 +25,7 @@ public final class RecipeTreeOverlay {
     }
 
     public static void draw(RecipeGuiLayouts layouts, GuiGraphics graphics, int mouseX, int mouseY) {
-        if (DirectoryRecipePlugin.usesNativeRecipeButtons()) return;
-        if (!JeiPlusPlusConfig.RECIPE_TREE_ENABLED.get()) {
-            return;
-        }
+        if (!isOverlayEnabled()) return;
         for (LayoutWrapper wrapper : wrappers(layouts)) {
             IRecipeLayoutDrawable<?> layout = wrapper.layout();
             RecipeTreeData.RecipeSnapshot snapshot = RecipeTreeData.snapshot(layout).orElse(null);
@@ -45,28 +43,41 @@ public final class RecipeTreeOverlay {
             RecipeTreeDefaults.Status status = RecipeTreeDefaults.getStatus(snapshot);
             drawButton(graphics, defaultArea, defaultHovered, status == RecipeTreeDefaults.Status.FULL);
             RecipeTreeIcons.drawDefault(graphics, defaultArea.getX() + 2, defaultArea.getY() + 2);
+        }
+    }
 
+    public static boolean drawTooltip(RecipeGuiLayouts layouts, GuiGraphics graphics, int mouseX, int mouseY) {
+        if (!isOverlayEnabled()) return false;
+        for (LayoutWrapper wrapper : wrappers(layouts)) {
+            boolean treeHovered = contains(buttonArea(wrapper, 0), mouseX, mouseY);
+            if (!treeHovered && !contains(buttonArea(wrapper, 1), mouseX, mouseY)) continue;
+
+            IRecipeLayoutDrawable<?> layout = wrapper.layout();
+            RecipeTreeData.RecipeSnapshot snapshot = RecipeTreeData.snapshot(layout).orElse(null);
+            if (snapshot == null) continue;
+
+            String key;
             if (treeHovered) {
-                String key = RecipeTreeSession.isCurrentResolution(layout)
+                key = RecipeTreeSession.isCurrentResolution(layout)
                     ? "jei_plus_plus.recipe_tree.clear_resolution_button"
                     : (RecipeTreeSession.canResolve(layout)
                         ? "jei_plus_plus.recipe_tree.resolve_button"
                         : "jei_plus_plus.recipe_tree.button");
-                graphics.renderTooltip(Minecraft.getInstance().font, Component.translatable(key), mouseX, mouseY);
-            } else if (defaultHovered) {
-                String key = switch (status) {
+            } else {
+                key = switch (RecipeTreeDefaults.getStatus(snapshot)) {
                     case FULL -> "jei_plus_plus.recipe_tree.default.unset";
                     case PARTIAL -> "jei_plus_plus.recipe_tree.default.partial";
                     case EMPTY -> "jei_plus_plus.recipe_tree.default.set";
                 };
-                graphics.renderTooltip(Minecraft.getInstance().font, Component.translatable(key), mouseX, mouseY);
             }
+            graphics.renderTooltip(Minecraft.getInstance().font, Component.translatable(key), mouseX, mouseY);
+            return true;
         }
+        return false;
     }
 
     public static boolean canClick(RecipeGuiLayouts layouts, double mouseX, double mouseY) {
-        if (DirectoryRecipePlugin.usesNativeRecipeButtons()) return false;
-        if (!JeiPlusPlusConfig.RECIPE_TREE_ENABLED.get()) return false;
+        if (!isOverlayEnabled()) return false;
         for (LayoutWrapper wrapper : wrappers(layouts)) {
             if ((contains(buttonArea(wrapper, 0), mouseX, mouseY)
                 || contains(buttonArea(wrapper, 1), mouseX, mouseY))
@@ -76,8 +87,7 @@ public final class RecipeTreeOverlay {
     }
 
     public static boolean click(RecipeGuiLayouts layouts, double mouseX, double mouseY, int button) {
-        if (DirectoryRecipePlugin.usesNativeRecipeButtons()) return false;
-        if (!JeiPlusPlusConfig.RECIPE_TREE_ENABLED.get() || button != 0) {
+        if (!isOverlayEnabled() || button != 0) {
             return false;
         }
         for (LayoutWrapper wrapper : wrappers(layouts)) {
@@ -98,18 +108,9 @@ public final class RecipeTreeOverlay {
         return false;
     }
 
-    /**
-     * Reserve only the columns that the JEI-style side-button layout actually
-     * needs.  Buttons are assigned the same vertical-first indices as JEI
-     * 19.x: transfer, bookmark, then the extra controls.  This keeps the
-     * recipe centered when the controls fit above the transfer button and
-     * grows the layout only when a new column is required.
-     */
+    /** Reserves the width needed by the visible fallback controls. */
     public static int extraWidth(RecipeGuiLayouts layouts, int baseWidth) {
-        if (DirectoryRecipePlugin.usesNativeRecipeButtons()) return 0;
-        if (!JeiPlusPlusConfig.RECIPE_TREE_ENABLED.get()) {
-            return 0;
-        }
+        if (!isOverlayEnabled()) return 0;
 
         int requiredWidth = baseWidth;
         for (LayoutWrapper wrapper : wrappers(layouts)) {
@@ -126,6 +127,10 @@ public final class RecipeTreeOverlay {
         return Math.max(0, requiredWidth - baseWidth);
     }
 
+    private static boolean isOverlayEnabled() {
+        return !DirectoryRecipePlugin.usesNativeRecipeButtons() && JeiPlusPlusConfig.RECIPE_TREE_ENABLED.get();
+    }
+
     private static List<LayoutWrapper> wrappers(RecipeGuiLayouts layouts) {
         List<LayoutWrapper> result = new ArrayList<>();
         for (Object wrapper : ((RecipeGuiLayoutsAccessor) layouts).jeiPlusPlus$getRecipeLayoutsWithButtons()) {
@@ -139,40 +144,38 @@ public final class RecipeTreeOverlay {
 
     private static Rect2i buttonArea(LayoutWrapper wrapper, int index) {
         IRecipeLayoutDrawable<?> layout = wrapper.layout();
-        Rect2i rect = layout.getRect();
-        Rect2i buttonArea = layout.getRecipeTransferButtonArea();
-        int buttonIndex = index;
-        if (wrapper.transferVisible()) {
-            buttonIndex++;
-        }
-        if (wrapper.bookmarkVisible()) {
-            buttonIndex++;
-        }
-        if (buttonArea.getWidth() <= 0 || buttonArea.getHeight() <= 0) {
-            int maxRows = Math.max(1, (layout.getRectWithBorder().getHeight() + BUTTON_GAP)
-                / (BUTTON_SIZE + BUTTON_GAP));
-            int xIndex = buttonIndex / maxRows;
-            int yIndex = buttonIndex % maxRows;
-            return new Rect2i(
-                rect.getX() + rect.getWidth() + BUTTON_GAP + xIndex * (BUTTON_SIZE + BUTTON_GAP),
-                rect.getY() + rect.getHeight() - BUTTON_SIZE - yIndex * (BUTTON_SIZE + BUTTON_GAP),
-                BUTTON_SIZE,
-                BUTTON_SIZE
-            );
-        }
+        Rect2i bookmark = wrapper.bookmarkVisible() ? layout.getRecipeBookmarkButtonArea() : null;
+        return findButtonArea(layout.getRect(), layout.getRectWithBorder().getHeight(),
+            layout.getRecipeTransferButtonArea(), wrapper.transferVisible(), bookmark, index);
+    }
 
-        int maxRows = Math.max(1, (layout.getRectWithBorder().getHeight() + BUTTON_GAP)
-            / (buttonArea.getHeight() + BUTTON_GAP));
-        int xIndex = buttonIndex / maxRows;
-        int yIndex = buttonIndex % maxRows;
-        buttonArea.setX(buttonArea.getX() + xIndex * (buttonArea.getWidth() + BUTTON_GAP));
-        buttonArea.setY(buttonArea.getY() - yIndex * (buttonArea.getHeight() + BUTTON_GAP));
-        return new Rect2i(
-            rect.getX() + buttonArea.getX(),
-            rect.getY() + buttonArea.getY(),
-            buttonArea.getWidth(),
-            buttonArea.getHeight()
-        );
+    static Rect2i findButtonArea(Rect2i recipe, int borderedHeight, Rect2i transfer,
+                                 boolean transferVisible, @Nullable Rect2i bookmark, int index) {
+        // Older JEI keeps the bookmark in a fixed position even when transfer is hidden.
+        boolean hasTransferArea = transfer.getWidth() > 0 && transfer.getHeight() > 0;
+        int width = hasTransferArea ? transfer.getWidth() : BUTTON_SIZE;
+        int height = hasTransferArea ? transfer.getHeight() : BUTTON_SIZE;
+        int x = hasTransferArea ? transfer.getX() : recipe.getWidth() + BUTTON_GAP;
+        int y = hasTransferArea ? transfer.getY() : recipe.getHeight() - height;
+        int maxRows = Math.max(1, (borderedHeight + BUTTON_GAP) / (height + BUTTON_GAP));
+
+        for (int slot = 0; ; slot++) {
+            Rect2i area = new Rect2i(
+                x + (slot / maxRows) * (width + BUTTON_GAP),
+                y - (slot % maxRows) * (height + BUTTON_GAP),
+                width, height);
+            if ((transferVisible && overlaps(area, transfer)) || overlaps(area, bookmark)) continue;
+            if (index == 0) {
+                return new Rect2i(recipe.getX() + area.getX(), recipe.getY() + area.getY(), width, height);
+            }
+            index--;
+        }
+    }
+
+    private static boolean overlaps(Rect2i area, @Nullable Rect2i other) {
+        return other != null && other.getWidth() > 0 && other.getHeight() > 0
+            && area.getX() < other.getX() + other.getWidth() && other.getX() < area.getX() + area.getWidth()
+            && area.getY() < other.getY() + other.getHeight() && other.getY() < area.getY() + area.getHeight();
     }
 
     private static void drawButton(GuiGraphics graphics, Rect2i area, boolean hovered, boolean pressed) {

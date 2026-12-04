@@ -1,5 +1,27 @@
 # 更新日志 / Changelog
 
+## 1.1.1 — 2026-12-05
+
+### 中文
+
+- 修复旧版 JEI（包括 `15.20.0.132`）配方页的按钮重叠和悬浮提示叠字。
+- 修复 JEI `15.56.0.205` 和 `15.62.0.219` 上隐藏原生配方书签按钮的选项。支持额外按钮接口的 JEI 版本会统一排列配方页按钮。
+
+### English
+
+- Fixed overlapping recipe buttons and tooltips on older JEI builds, including `15.20.0.132`.
+- Fixed the option to hide JEI's native recipe bookmark button on `15.56.0.205` and `15.62.0.219`. Recipe buttons use JEI's layout when its extra-button API is available.
+
+## 1.1.0a — 2026-11-22
+
+### 中文
+
+- 修复 Fabric 1.20.1、1.21.1 和 26.1.2 的 JEI++ 插件注册，恢复配方树、配方页的默认配方按钮及左下角的配方树图标。 [Issue #14](https://github.com/lingmu0/jei-plus-plus/issues/14)
+
+### English
+
+- Fixed JEI++ plugin registration on Fabric 1.20.1, 1.21.1, and 26.1.2, restoring recipe trees, the default-recipe button on recipe pages, and the sidebar recipe-tree icon. [Issue #14](https://github.com/lingmu0/jei-plus-plus/issues/14)
+
 ## 1.1.0 — 2026-11-21
 
 ### 中文

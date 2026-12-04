@@ -37,7 +37,6 @@ public final class JeiPlusPlusMixinConfigPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith(".JeiInteractionTabsMixin") || mixinClassName.endsWith(".JeiBookmarkCommandsMixin")) return interactionInput;
         if (mixinClassName.endsWith(".RecipeGuiTabsMixin")) return !interactionInput;
         if (mixinClassName.endsWith(".BookmarkInputHandlerMixin")) return !interactionInput && classExists(targetClassName);
-        if (mixinClassName.endsWith(".GuiIconToggleButtonMixin")) return classExists(targetClassName);
         if (mixinClassName.endsWith(SERVICE_MIXIN)) {
             return lookupSignature() == LookupSignature.SERVICE;
         }
