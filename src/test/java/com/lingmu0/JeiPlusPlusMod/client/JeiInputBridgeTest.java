@@ -8,6 +8,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public final class JeiInputBridgeTest {
     public static void main(String[] args) throws Exception {
+        checkRecipeTreeSpacerLookup();
+        checkAe2ShortcutKeys();
         verifyRecipeButtonRegistration();
         verifyLegacyButtonAreas();
         Method factory = JeiReflectionCompat.class.getDeclaredMethod("mouseOverable", java.util.function.BiPredicate.class);
@@ -94,6 +96,29 @@ public final class JeiInputBridgeTest {
     private static void requirePosition(Rect2i area, int x, int y) {
         if (area.getX() != x || area.getY() != y || area.getWidth() != 13 || area.getHeight() != 13) {
             throw new AssertionError("Unexpected recipe button bounds at " + area.getX() + ", " + area.getY());
+        }
+    }
+
+    private static void checkRecipeTreeSpacerLookup() throws Exception {
+        java.lang.reflect.Field field = RecipeTreeFavorites.class.getDeclaredField("ROW_BREAK_INGREDIENT");
+        field.setAccessible(true);
+        var spacer = (mezz.jei.api.ingredients.ITypedIngredient<?>) field.get(null);
+        if (spacer.getIngredient(mezz.jei.api.constants.VanillaTypes.ITEM_STACK).isPresent()
+                || spacer.getItemStack().isPresent()) {
+            throw new AssertionError("Recipe tree spacers must not supply bookmark ingredients");
+        }
+    }
+
+    private static void checkAe2ShortcutKeys() {
+        var keyboard = Ae2PatternShortcuts.parseKey(" key.keyboard.g ");
+        var mouse = Ae2PatternShortcuts.parseKey("key.mouse.4");
+        var unknown = com.mojang.blaze3d.platform.InputConstants.UNKNOWN;
+        if (keyboard.getValue() != org.lwjgl.glfw.GLFW.GLFW_KEY_G
+                || mouse.getValue() != org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_4
+                || Ae2PatternShortcuts.parseKey("none") != unknown
+                || Ae2PatternShortcuts.parseKey("key.mouse.left") != unknown
+                || Ae2PatternShortcuts.parseKey("not-a-binding") != unknown) {
+            throw new AssertionError("AE2 batch encode key configuration");
         }
     }
 

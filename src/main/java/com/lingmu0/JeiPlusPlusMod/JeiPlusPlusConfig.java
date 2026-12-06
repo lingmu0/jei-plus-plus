@@ -63,6 +63,16 @@ public final class JeiPlusPlusConfig {
             .comment("Allow Ctrl-left-click in the recipe-tree bookmarks to automatically craft missing intermediate steps.")
             .define("automaticCraftingEnabled", true);
 
+    public static final ForgeConfigSpec.ConfigValue<String> AE2_BATCH_ENCODE_MISSING_KEY =
+        BUILDER
+            .comment("Key held while left-clicking AE2's Encode button to skip patterns already in the network. Use a Minecraft key id or none.")
+            .define("ae2BatchEncodeMissingKey", "key.keyboard.left.shift");
+
+    public static final ForgeConfigSpec.ConfigValue<String> AE2_BATCH_ENCODE_ALL_KEY =
+        BUILDER
+            .comment("Key held while left-clicking AE2's Encode button to encode all patterns. Use a Minecraft key id or none.")
+            .define("ae2BatchEncodeAllKey", "key.keyboard.left.control");
+
     public static final ForgeConfigSpec.BooleanValue NBT_GROUPING_ENABLED =
         BUILDER
             .comment("Collapse different NBT/component variants of the same item, such as potions and enchanted books.")
