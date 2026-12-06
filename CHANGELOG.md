@@ -1,5 +1,17 @@
 # 更新日志 / Changelog
 
+## 1.1.2 — 2026-12-06
+
+### 中文
+
+- 修复同时安装 ExtendedAE Plus 时，配方树制作模式会导致 AE2 终端无法用 JEI 的「+」按钮转移配方的问题。
+- AE2 终端的两种批量样板编码操作可以单独改键或禁用。按钮提示会显示配置中的按键。
+
+### English
+
+- Fixed JEI's recipe transfer button in AE2 terminals when ExtendedAE Plus is installed and recipe-tree crafting mode is active.
+- Both AE2 bulk pattern encoding shortcuts can be rebound or disabled individually. The Encode button tooltip shows the configured keys.
+
 ## 1.1.1 — 2026-12-05
 
 ### 中文
