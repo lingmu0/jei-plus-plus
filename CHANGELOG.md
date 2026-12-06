@@ -1,5 +1,27 @@
 # 更新日志 / Changelog
 
+## 1.1.2 — 2026-12-06
+
+### 中文
+
+- 修复同时安装 ExtendedAE Plus 时，配方树制作模式会导致 AE2 终端无法用 JEI 的「+」按钮转移配方的问题。
+- AE2 终端的两种批量样板编码操作可以单独改键或禁用。按钮提示会显示配置中的按键。
+
+### English
+
+- Fixed JEI's recipe transfer button in AE2 terminals when ExtendedAE Plus is installed and recipe-tree crafting mode is active.
+- Both AE2 bulk pattern encoding shortcuts can be rebound or disabled individually. The Encode button tooltip shows the configured keys.
+
+## 1.1.0a — 2026-11-22
+
+### 中文
+
+- 修复 Fabric 1.20.1、1.21.1 和 26.1.2 的 JEI++ 插件注册，恢复配方树、配方页的默认配方按钮及左下角的配方树图标。 [Issue #14](https://github.com/lingmu0/jei-plus-plus/issues/14)
+
+### English
+
+- Fixed JEI++ plugin registration on Fabric 1.20.1, 1.21.1, and 26.1.2, restoring recipe trees, the default-recipe button on recipe pages, and the sidebar recipe-tree icon. [Issue #14](https://github.com/lingmu0/jei-plus-plus/issues/14)
+
 ## 1.1.0 — 2026-11-21
 
 ### 中文
