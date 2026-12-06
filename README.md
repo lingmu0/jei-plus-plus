@@ -67,6 +67,8 @@ Optional integrations require a compatible Fabric release of the target mod. AE2
 
 AE2 样板终端“制作样板”按钮：Shift+左键按当前配方树自底向上批量制作，并跳过网络中已有的相同编码样板；Ctrl+左键即使已有相同样板也强制制作。未固定候选的合成配方会将整张样板设为“可替换”（AE2 处理样板不支持此开关）。空白样板取自终端空白样板槽，产物进入背包或空的终端输出槽；空白样板耗尽或没有空间时停止。此新增操作要求服务端也安装 JEI++，其他客户端功能不受影响。
 
+在客户端的 `config/jei_plus_plus-client.json` 中编辑 `ae2BatchEncodeMissingKey`（默认 Shift）和 `ae2BatchEncodeAllKey`（默认 Ctrl）即可分别改键。值使用 Minecraft 按键 ID，例如 `key.keyboard.g` 或 `key.mouse.4`，也可填 `none` 禁用。按住配置的键并左键点击制作按钮，按钮提示会显示对应按键。
+
 JEI++ 通过可选的客户端反射集成读取以下网络中的物品和流体，不要求这些模组成为硬依赖：
 
 - AE2（包括不同版本的客户端终端路径）；
@@ -218,6 +220,8 @@ JEI++ is required on the client and optional on the server. Most features work w
 ### Storage-network integrations
 
 On AE2's Encode button, Shift+left-click creates the selected tree's patterns from leaves to root and skips identical installed patterns. Ctrl+left-click forces creation even if the network already has them. Unpinned alternatives enable substitution for the entire crafting pattern; processing patterns have no substitution switch. Blanks come from the terminal's blank slot, and results go to inventory or the empty output slot. The batch stops when blanks or space run out. This new action requires server-side JEI++; other client-only features remain available without it.
+
+Edit `ae2BatchEncodeMissingKey` (default Shift) and `ae2BatchEncodeAllKey` (default Ctrl) in the client file `config/jei_plus_plus-client.json`. Use Minecraft key IDs such as `key.keyboard.g` or `key.mouse.4`, or use `none` to disable the shortcut. Hold the configured key while left-clicking Encode. The button tooltip shows the configured keys.
 
 Optional reflective client integrations can read item and fluid storage from AE2, Refined Storage RS1/RS2, Beyond Dimensions, and Integrated Dynamics/Integrated Terminals without hard dependencies.
 

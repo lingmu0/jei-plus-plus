@@ -66,7 +66,7 @@ public final class RecipeTreeFavorites {
             new Class<?>[]{ITypedIngredient.class},
             (proxy, method, arguments) -> switch (method.getName()) {
                 case "getType" -> VanillaTypes.ITEM_STACK;
-                case "getIngredient" -> ItemStack.EMPTY;
+                case "getIngredient" -> method.getParameterCount() == 0 ? ItemStack.EMPTY : Optional.empty();
                 case "getItemStack" -> Optional.empty();
                 case "cast", "castToItemStackType" -> proxy;
                 default -> method.getReturnType() == boolean.class ? false : null;

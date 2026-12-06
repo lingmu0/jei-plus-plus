@@ -4,7 +4,6 @@ import com.lingmu0.JeiPlusPlusMod.Ae2PatternNetwork;
 import com.lingmu0.JeiPlusPlusMod.Ae2PatternPlan;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -20,7 +19,8 @@ public final class Ae2PatternClient {
     private Ae2PatternClient() {}
 
     public static boolean onEncode() {
-        if (!Screen.hasShiftDown() && !Screen.hasControlDown()) return false;
+        var mode = Ae2PatternShortcuts.pressedMode();
+        if (mode == Ae2PatternShortcuts.Mode.NONE) return false;
         var minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.player.containerMenu == null) return false;
         if (!ClientPlayNetworking.canSend(Ae2PatternNetwork.Request.TYPE)) {
@@ -39,7 +39,7 @@ public final class Ae2PatternClient {
             minecraft.player.displayClientMessage(Component.translatable("jei_plus_plus.ae2.no_patterns"), true);
             return true;
         }
-        send(plans, Screen.hasControlDown(), minecraft.player.containerMenu.containerId);
+        send(plans, mode == Ae2PatternShortcuts.Mode.ALL, minecraft.player.containerMenu.containerId);
         return true;
     }
 

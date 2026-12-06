@@ -1,7 +1,7 @@
 package com.lingmu0.JeiPlusPlusMod.mixin;
 
+import com.lingmu0.JeiPlusPlusMod.client.Ae2PatternShortcuts;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,10 +23,6 @@ public abstract class Ae2PatternButtonTooltipMixin {
     )
     private void jeiPlusPlus$describePatternModifiers(String id, AbstractWidget widget, CallbackInfo ci) {
         if (!"encodePattern".equals(id)) return;
-        widget.setMessage(widget.getMessage().copy()
-            .append(Component.literal("\n"))
-            .append(Component.translatable("jei_plus_plus.ae2.shift_hint"))
-            .append(Component.literal("\n"))
-            .append(Component.translatable("jei_plus_plus.ae2.ctrl_hint")));
+        widget.setMessage(Ae2PatternShortcuts.encodeTooltip(widget.getMessage()));
     }
 }

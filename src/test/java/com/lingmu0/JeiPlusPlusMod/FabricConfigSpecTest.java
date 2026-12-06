@@ -11,12 +11,18 @@ public final class FabricConfigSpecTest {
         Path path = Path.of("build", "config-regression", UUID.randomUUID().toString(), "config.json");
         var builder = new FabricConfigSpec.Builder();
         var enabled = builder.define("enabled", true);
+        var shortcut = builder.define("shortcut", "key.keyboard.left.shift");
         var tabs = builder.defineList("tabs", List.of(), item -> item instanceof String);
         var nested = builder.push("defaultGroups").define("wood", true);
         builder.pop();
         var spec = builder.build(path);
         spec.load();
         check(Files.exists(path) && enabled.get() && nested.get(), "default creation");
+        shortcut.set("key.keyboard.g");
+        shortcut.save();
+        spec.load();
+        check(shortcut.get().equals("key.keyboard.g") && Files.readString(path).contains("key.keyboard.g"),
+            "shortcut persistence");
         tabs.set(List.of("minecraft:tools", "minecraft:building_blocks"));
         tabs.save();
         check(Files.readString(path).contains("minecraft:tools"), "pin persistence");
@@ -30,6 +36,7 @@ public final class FabricConfigSpecTest {
         Files.writeString(path, "{}");
         spec.load();
         check(enabled.get() && nested.get() && tabs.get().isEmpty(), "missing fields use defaults");
+        check(shortcut.get().equals("key.keyboard.left.shift"), "missing shortcut uses its default");
         try {
             enabled.set(null);
             throw new AssertionError("null accepted");
@@ -41,7 +48,7 @@ public final class FabricConfigSpecTest {
         tabs.set(pins);
         pins.clear();
         check(tabs.get().equals(List.of("minecraft:tools")), "defensive list copy");
-        System.out.println("Fabric configuration regression checks passed (8 cases).");
+        System.out.println("Fabric configuration regression checks passed.");
     }
 
     private static void check(boolean valid, String message) {

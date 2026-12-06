@@ -128,6 +128,11 @@ public final class FabricConfigSpec {
                     throw new IllegalArgumentException("Expected a boolean");
                 }
                 decoded = element.getAsBoolean();
+            } else if (defaultValue instanceof String) {
+                if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
+                    throw new IllegalArgumentException("Expected a string");
+                }
+                decoded = element.getAsString();
             } else {
                 if (!element.isJsonArray()) throw new IllegalArgumentException("Expected a string list");
                 List<String> strings = new ArrayList<>();
@@ -169,6 +174,12 @@ public final class FabricConfigSpec {
 
         public BooleanValue define(String name, boolean defaultValue) {
             BooleanValue value = new BooleanValue(defaultValue);
+            values.put(key(name), value);
+            return value;
+        }
+
+        public ConfigValue<String> define(String name, String defaultValue) {
+            ConfigValue<String> value = new ConfigValue<>(defaultValue, candidate -> candidate instanceof String);
             values.put(key(name), value);
             return value;
         }
