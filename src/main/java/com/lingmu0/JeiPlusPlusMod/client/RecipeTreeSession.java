@@ -438,6 +438,9 @@ public final class RecipeTreeSession {
         if (outputKey.startsWith("fluid:")) {
             return FluidRecipeCompat.representativeForKey(outputKey, 1000).orElse(ItemStack.EMPTY);
         }
+        if (MekanismChemicalIngredient.isChemicalKey(outputKey)) {
+            return MekanismChemicalIngredient.representativeForKey(outputKey).orElse(ItemStack.EMPTY);
+        }
         ResourceLocation id = ResourceLocation.tryParse(itemId.isEmpty() ? outputKey : itemId);
         if (id == null) {
             return ItemStack.EMPTY;
@@ -469,7 +472,7 @@ public final class RecipeTreeSession {
             saved.addProperty("count", active.root().stack().getCount());
             saved.addProperty("batches", active.batches());
             String key = active.root().ingredientKey();
-            if (!key.startsWith("fluid:")) {
+            if (!key.startsWith("fluid:") && !MekanismChemicalIngredient.isChemicalKey(key)) {
                 saved.addProperty("item", BuiltInRegistries.ITEM.getKey(active.root().stack().getItem()).toString());
             }
             try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {

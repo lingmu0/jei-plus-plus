@@ -1,5 +1,21 @@
 # 更新日志 / Changelog
 
+## 1.1.3 — 2027-01-01
+
+### 中文
+
+- 创造物品分类栏、右键分类选择弹窗及其翻页按钮、全部标签图标改为由资源文件驱动（`assets/jei_plus_plus/textures/gui/creative_tab*.png`），支持通过材质包完整替换。
+- 修复部分模组料理/菜品配方（例如同时注册锅内预览槽与装碗产出槽的烹饪锅配方）在配方树中重复累加输出槽导致制作产出数量计算错误的问题。
+- 修复在配方树中左键点击通用机械（Mekanism）气体/化学品节点无响应、无法打开 JEI 选择制作来源的问题；支持化学产出配方识别、Shift 自动解析、默认配方与 AE2 化学产出样板编码，并在 1.20.1 扩展支持气体、颜料、浆液与气体转换。
+- 验证并适配最新 JEI 版本（1.20.1：`15.75.0.244`，1.21.1：`19.76.1.484`，26.1.2：`29.54.0.123`），保留对旧版 JEI 的兼容性。
+
+### English
+
+- Replaced hardcoded fills and icons in the creative-tab strip, right-click category selector, page buttons, and All-tab icon with resource-pack textures (`assets/jei_plus_plus/textures/gui/creative_tab*.png`).
+- Fixed duplicated output counts in the recipe tree for modded cooking recipes that register identical display and output slots under `RecipeIngredientRole.OUTPUT` (such as cooking pot preview and plated result slots).
+- Fixed left-clicking Mekanism gas/chemical nodes in the recipe tree doing nothing and preventing recipe source selection; added chemical output snapshot support, Shift auto-resolution, default recipes, AE2 chemical output pattern encoding, and full Gas/Pigment/Slurry/Gas Conversion support on 1.20.1.
+- Verified compatibility with the latest JEI builds (1.20.1: `15.75.0.244`, 1.21.1: `19.76.1.484`, 26.1.2: `29.54.0.123`) while retaining legacy JEI compatibility.
+
 ## 1.1.2 — 2026-12-06
 
 ### 中文
