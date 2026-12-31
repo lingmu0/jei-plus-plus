@@ -973,10 +973,13 @@ public final class RecipeTreeData {
         ItemStack output = rootSnapshot.outputs().stream()
             .filter(candidate -> ingredientKey(candidate).equals(outputKey))
             .findFirst()
-            .orElse(rootSnapshot.outputs().getFirst())
-            .copy();
+            .orElse(rootSnapshot.outputs().getFirst());
+        output = copyStack(output);
         if (outputCount > 0) {
-            output.setCount(Math.min(output.getMaxStackSize(), outputCount));
+            int max = MekanismChemicalIngredient.key(output).isEmpty()
+                ? output.getMaxStackSize()
+                : Integer.MAX_VALUE;
+            output.setCount(Math.min(max, outputCount));
         }
         Tree restored = new Tree(rootSnapshot, output);
         restored.batches = Math.max(1, Math.min(1_000_000L, batches));
@@ -1073,13 +1076,7 @@ public final class RecipeTreeData {
         }
 
         IRecipeManager manager = runtime.getRecipeManager();
-        Optional<? extends IFocus<?>> fluidFocus = FluidRecipeCompat.createOutputFocus(runtime, target);
-        Optional<IFocus<ItemStack>> itemFocus = fluidFocus.isPresent()
-            ? Optional.empty()
-            : createOutputFocus(runtime, target);
-        IFocus<?> focus = fluidFocus.isPresent()
-            ? fluidFocus.get()
-            : itemFocus.orElse(null);
+        IFocus<?> focus = createAnyOutputFocus(runtime, target).orElse(null);
         if (focus == null) {
             // Some third-party recipes expose placeholder or otherwise
             // invalid ItemStacks (for example Chisel's generated BlockItems).
@@ -1099,6 +1096,24 @@ public final class RecipeTreeData {
         List<RecipeRef> immutable = List.copyOf(result);
         CANDIDATE_CACHE.put(cacheKey, immutable);
         return immutable;
+    }
+
+    /**
+     * Creates an output focus for any tree ingredient (chemical, fluid, or item).
+     */
+    public static Optional<IFocus<?>> createAnyOutputFocus(IJeiRuntime runtime, ItemStack target) {
+        if (runtime == null || target == null || target.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<IFocus<?>> chemicalFocus = MekanismChemicalIngredient.createOutputFocus(runtime, target);
+        if (chemicalFocus.isPresent()) {
+            return chemicalFocus;
+        }
+        Optional<? extends IFocus<?>> fluidFocus = FluidRecipeCompat.createOutputFocus(runtime, target);
+        if (fluidFocus.isPresent()) {
+            return Optional.of(fluidFocus.get());
+        }
+        return createOutputFocus(runtime, target).map(focus -> (IFocus<?>) focus);
     }
 
     /**
@@ -1205,7 +1220,7 @@ public final class RecipeTreeData {
         }
         Map<String, MutableRecipeInput> groupedInputs = new LinkedHashMap<>();
         Map<String, ItemStack> outputs = new LinkedHashMap<>();
-        List<List<ItemStack>> outputSlots = new ArrayList<>();
+        List<List<ItemStack>> rawOutputSlots = new ArrayList<>();
         int inputSlotCount = 0;
         boolean unsupportedInputs = false;
         for (IRecipeSlotView slot : layout.getRecipeSlotsView().getSlotViews()) {
@@ -1225,13 +1240,25 @@ public final class RecipeTreeData {
             if (role == RecipeIngredientRole.INPUT) {
                 addRecipeInput(groupedInputs, alternatives, inputSlotIndex);
             } else {
-                outputSlots.add(List.copyOf(alternatives));
-                // Preserve every output. The root node exposes these as a
-                // selectable set so multi-output recipes do not always use
-                // the first product.
-                for (ItemStack alternative : alternatives) {
-                    merge(outputs, alternative);
-                }
+                rawOutputSlots.add(List.copyOf(alternatives));
+            }
+        }
+        Optional<ItemStack> canonicalOutput = canonicalRecipeOutput(ref.recipe());
+        String canonicalKey = canonicalOutput.map(RecipeTreeData::ingredientKey).orElse("");
+        long canonicalCount = canonicalOutput.map(stack -> (long) stack.getCount()).orElse(0L);
+        List<List<ItemStack>> outputSlots = RecipeTreeOutputChoices.deduplicateDisplaySlots(
+            rawOutputSlots,
+            canonicalKey,
+            canonicalCount,
+            RecipeTreeData::ingredientKey,
+            ItemStack::getCount
+        );
+        for (List<ItemStack> slotAlternatives : outputSlots) {
+            // Preserve every output. The root node exposes these as a
+            // selectable set so multi-output recipes do not always use
+            // the first product.
+            for (ItemStack alternative : slotAlternatives) {
+                merge(outputs, alternative);
             }
         }
         IJeiRuntime runtime = DirectoryRecipePlugin.getJeiRuntime();
@@ -1250,6 +1277,30 @@ public final class RecipeTreeData {
         RecipeSnapshot snapshot = new RecipeSnapshot(ref, inputs, inputSlotCount, unsupportedInputs, List.copyOf(outputs.values()), List.copyOf(outputSlots));
         RECIPE_SNAPSHOT_CACHE.put(ref, snapshot);
         return snapshot;
+    }
+
+    private static Optional<ItemStack> canonicalRecipeOutput(Object recipe) {
+        Object unwrapped = recipe instanceof net.minecraft.world.item.crafting.RecipeHolder<?> holder
+            ? holder.value()
+            : recipe;
+        if (!(unwrapped instanceof net.minecraft.world.item.crafting.Recipe<?> mcRecipe)) {
+            return Optional.empty();
+        }
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        if (level == null) {
+            return Optional.empty();
+        }
+        try {
+            var displays = mcRecipe.display();
+            if (displays == null || displays.isEmpty()) {
+                return Optional.empty();
+            }
+            ItemStack result = displays.getFirst().result()
+                .resolveForFirstStack(net.minecraft.world.item.crafting.display.SlotDisplayContext.fromLevel(level));
+            return result == null || result.isEmpty() ? Optional.empty() : Optional.of(result.copy());
+        } catch (RuntimeException | LinkageError ignored) {
+            return Optional.empty();
+        }
     }
 
     private static void addRecipeInput(
@@ -1316,9 +1367,9 @@ public final class RecipeTreeData {
                 for (ItemStack stack : MekanismInfusionItems.alternatives(ingredient)) {
                     unique.putIfAbsent(ingredientKey(stack), stack);
                 }
-                MekanismChemicalIngredient.fromIngredient(ingredient)
-                    .ifPresent(stack -> unique.putIfAbsent(ingredientKey(stack), stack));
             }
+            MekanismChemicalIngredient.fromIngredient(ingredient)
+                .ifPresent(stack -> unique.putIfAbsent(ingredientKey(stack), stack));
         }
         if (input && unique.isEmpty()) {
             var player = net.minecraft.client.Minecraft.getInstance().player;

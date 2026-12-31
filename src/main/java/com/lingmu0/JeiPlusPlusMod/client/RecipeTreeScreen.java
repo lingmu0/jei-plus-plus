@@ -938,13 +938,7 @@ public final class RecipeTreeScreen extends Screen {
         if (runtime == null || node.stack().isEmpty()) {
             return;
         }
-        Optional<? extends IFocus<?>> fluidFocus = FluidRecipeCompat.createOutputFocus(runtime, node.stack());
-        Optional<IFocus<ItemStack>> itemFocus = fluidFocus.isPresent()
-            ? Optional.empty()
-            : RecipeTreeData.createOutputFocus(runtime, node.stack());
-        IFocus<?> focus = fluidFocus.isPresent()
-            ? fluidFocus.get()
-            : itemFocus.orElse(null);
+        IFocus<?> focus = RecipeTreeData.createAnyOutputFocus(runtime, node.stack()).orElse(null);
         if (focus == null) {
             return;
         }
