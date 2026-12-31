@@ -89,7 +89,13 @@ public final class Ae2PatternServer {
 
     private static boolean installed(Object crafting, ItemStack primaryOutput, Object definition)
             throws ReflectiveOperationException {
-        Object key = itemKey(primaryOutput);
+        Object key;
+        if (Ae2ChemicalCompat.isWrapped(primaryOutput)) {
+            Object generic = Ae2ChemicalCompat.unwrapInput(primaryOutput);
+            key = generic == null ? null : call(generic, "what");
+        } else {
+            key = itemKey(primaryOutput);
+        }
         if (key == null) return false;
         Object recipes = call(crafting, "getCraftingFor", key);
         if (recipes instanceof Collection<?> collection) {
@@ -139,7 +145,14 @@ public final class Ae2PatternServer {
             }
         }
         for (int i = 0; i < Math.min(3, plan.outputs().size()); i++) {
-            if (!plan.outputs().get(i).isEmpty()) outputs[i] = fromItem.invoke(null, plan.outputs().get(i));
+            ItemStack output = plan.outputs().get(i);
+            if (output.isEmpty()) continue;
+            if (Ae2ChemicalCompat.isWrapped(output)) {
+                outputs[i] = Ae2ChemicalCompat.unwrapInput(output);
+                if (outputs[i] == null) return null;
+            } else {
+                outputs[i] = fromItem.invoke(null, output);
+            }
         }
         for (Method method : helper.getMethods()) {
             if (!method.getName().equals("encodeProcessingPattern") || method.getParameterCount() != 2) continue;
