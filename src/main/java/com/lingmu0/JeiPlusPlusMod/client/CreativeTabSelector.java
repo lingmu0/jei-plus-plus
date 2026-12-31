@@ -6,9 +6,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 import java.util.List;
 
@@ -37,16 +37,33 @@ public final class CreativeTabSelector {
         // Draw the modal above the underlying item sprites, hover outlines, and highlights.
         pose.translate(0.0D, 0.0D, 500.0D);
         graphics.fill(RenderType.guiOverlay(), 0, 0, layout.screenWidth(), layout.screenHeight(), 0x90000000);
-        graphics.fill(RenderType.guiOverlay(), layout.x() - 1, layout.y() - 1,
-            layout.x() + layout.width() + 1, layout.y() + layout.height() + 1, 0xFFE0E0E0);
-        graphics.fill(RenderType.guiOverlay(), layout.x(), layout.y(),
-            layout.x() + layout.width(), layout.y() + layout.height(), 0xF0101010);
+        // Commit the dim backdrop before blitting modal textures.
+        graphics.flush();
+        CreativeTabTextures.drawNineSlice(
+            graphics,
+            CreativeTabTextures.SELECTOR_BACKGROUND,
+            layout.x() - 1,
+            layout.y() - 1,
+            layout.width() + 2,
+            layout.height() + 2,
+            18,
+            18,
+            2
+        );
         graphics.drawCenteredString(Minecraft.getInstance().font,
             Component.translatable("jei_plus_plus.creative_tab.selector_title"),
             layout.x() + layout.width() / 2, layout.y() + 8, 0xFFFFFFFF);
         int closeX = layout.x() + layout.width() - 16;
-        graphics.drawCenteredString(Minecraft.getInstance().font, "x", closeX + 5, layout.y() + 7,
-            inside(mouseX, mouseY, closeX, layout.y() + 4, 12, 12) ? 0xFFFF7777 : 0xFFD0D0D0);
+        CreativeTabTextures.drawTexture(
+            graphics,
+            inside(mouseX, mouseY, closeX, layout.y() + 4, 12, 12)
+                ? CreativeTabTextures.SELECTOR_CLOSE_HOVERED
+                : CreativeTabTextures.SELECTOR_CLOSE,
+            closeX,
+            layout.y() + 4,
+            12,
+            12
+        );
 
         int start = page * layout.pageSize();
         int end = Math.min(total, start + layout.pageSize());
@@ -58,13 +75,21 @@ public final class CreativeTabSelector {
             boolean hovered = inside(mouseX, mouseY, cellX, cellY, cellWidth, 18);
             boolean selected = index == source.jeiPlusPlus$getSelectedCreativeTab();
             boolean pinned = index > 0 && CreativeTabOrder.isPinned(tabs.get(index - 1));
-            int border = selected ? 0xFF55DDAA : pinned ? 0xFFFFCC55 : hovered ? 0xFF8099FF : 0xFF707070;
-            graphics.fill(RenderType.guiOverlay(), cellX, cellY, cellX + cellWidth, cellY + 18, border);
-            graphics.fill(RenderType.guiOverlay(), cellX + 1, cellY + 1, cellX + cellWidth - 1, cellY + 17,
-                selected ? 0xFF17382D : 0xFF202020);
-            ItemStack icon = icon(tabs, index);
-            if (!icon.isEmpty()) {
-                graphics.renderItem(icon, cellX + 2, cellY + 1);
+            ResourceLocation cellTexture = selected
+                ? CreativeTabTextures.SELECTOR_CELL_SELECTED
+                : pinned
+                    ? CreativeTabTextures.SELECTOR_CELL_PINNED
+                    : hovered
+                        ? CreativeTabTextures.SELECTOR_CELL_HOVERED
+                        : CreativeTabTextures.SELECTOR_CELL;
+            CreativeTabTextures.drawNineSlice(graphics, cellTexture, cellX, cellY, cellWidth, 18, 18, 18, 2);
+            if (index == 0) {
+                CreativeTabTextures.drawTexture(graphics, CreativeTabTextures.TAB_ALL, cellX + 2, cellY + 1, 16, 16);
+            } else {
+                ItemStack icon = icon(tabs, index);
+                if (!icon.isEmpty()) {
+                    graphics.renderItem(icon, cellX + 2, cellY + 1);
+                }
             }
             String label = clip(title(tabs, index).getString(), Math.max(1, cellWidth - 27));
             graphics.drawString(Minecraft.getInstance().font, label, cellX + 21, cellY + 5, 0xFFFFFFFF, false);
@@ -74,9 +99,9 @@ public final class CreativeTabSelector {
         }
 
         int footerY = layout.y() + layout.height() - FOOTER_HEIGHT + 6;
-        drawPageButton(graphics, layout.x() + 7, footerY, "<", pageCount > 1,
+        drawPageButton(graphics, layout.x() + 7, footerY, true, pageCount > 1,
             inside(mouseX, mouseY, layout.x() + 7, footerY, 16, 14));
-        drawPageButton(graphics, layout.x() + layout.width() - 23, footerY, ">", pageCount > 1,
+        drawPageButton(graphics, layout.x() + layout.width() - 23, footerY, false, pageCount > 1,
             inside(mouseX, mouseY, layout.x() + layout.width() - 23, footerY, 16, 14));
         graphics.drawCenteredString(Minecraft.getInstance().font, (page + 1) + "/" + pageCount,
             layout.x() + layout.width() / 2, footerY + 3, 0xFFD0D0D0);
@@ -239,7 +264,7 @@ public final class CreativeTabSelector {
     }
 
     private static ItemStack icon(List<CreativeModeTab> tabs, int index) {
-        return index == 0 ? Items.CRAFTING_TABLE.getDefaultInstance() : tabs.get(index - 1).getIconItem();
+        return index > 0 && index - 1 < tabs.size() ? tabs.get(index - 1).getIconItem() : ItemStack.EMPTY;
     }
 
     private static Component title(List<CreativeModeTab> tabs, int index) {
@@ -259,19 +284,27 @@ public final class CreativeTabSelector {
     }
 
     private static void drawPin(GuiGraphics graphics, int x, int y) {
-        graphics.fill(RenderType.guiOverlay(), x + 2, y, x + 6, y + 3, 0xFFFFCC55);
-        graphics.fill(RenderType.guiOverlay(), x + 3, y + 3, x + 5, y + 6, 0xFFFFCC55);
-        graphics.fill(RenderType.guiOverlay(), x, y + 6, x + 8, y + 7, 0xFFFFCC55);
+        CreativeTabTextures.drawTexture(graphics, CreativeTabTextures.SELECTOR_PIN, x, y, 8, 8);
     }
 
     private static void drawPageButton(
-        GuiGraphics graphics, int x, int y, String label, boolean enabled, boolean hovered
+        GuiGraphics graphics, int x, int y, boolean left, boolean enabled, boolean hovered
     ) {
-        int border = enabled && hovered ? 0xFF8099FF : 0xFF707070;
-        graphics.fill(RenderType.guiOverlay(), x, y, x + 16, y + 14, border);
-        graphics.fill(RenderType.guiOverlay(), x + 1, y + 1, x + 15, y + 13, 0xFF202020);
-        graphics.drawCenteredString(Minecraft.getInstance().font, label, x + 8, y + 3,
-            enabled ? 0xFFFFFFFF : 0xFF666666);
+        ResourceLocation texture;
+        if (left) {
+            texture = !enabled
+                ? CreativeTabTextures.SELECTOR_PREV_DISABLED
+                : hovered
+                    ? CreativeTabTextures.SELECTOR_PREV_HOVERED
+                    : CreativeTabTextures.SELECTOR_PREV;
+        } else {
+            texture = !enabled
+                ? CreativeTabTextures.SELECTOR_NEXT_DISABLED
+                : hovered
+                    ? CreativeTabTextures.SELECTOR_NEXT_HOVERED
+                    : CreativeTabTextures.SELECTOR_NEXT;
+        }
+        CreativeTabTextures.drawTexture(graphics, texture, x, y, 16, 14);
     }
 
     private static boolean inside(double mouseX, double mouseY, int x, int y, int width, int height) {

@@ -88,7 +88,15 @@ public final class Ae2PatternClient {
         }
         // JEI can list alternative results in one output slot. Do not encode
         // those variants as simultaneous processing byproducts.
-        List<ItemStack> outputs = List.of(node.stack().copy());
+        ItemStack outputStack;
+        if (!MekanismChemicalIngredient.key(node.stack()).isEmpty()) {
+            int outputAmount = (int) Math.min(Integer.MAX_VALUE, recipe.outputAmount(node.ingredientKey()));
+            outputStack = MekanismChemicalIngredient.patternInput(node.stack(), outputAmount);
+            if (outputStack.isEmpty()) return;
+        } else {
+            outputStack = node.stack().copy();
+        }
+        List<ItemStack> outputs = List.of(outputStack);
         ResourceLocation id = ResourceLocation.tryParse(recipe.ref().registryId());
         // A stable signature avoids producing duplicate patterns for repeated tree nodes.
         String signature = recipe.ref().key() + Arrays.toString(inputSignature) + substitute;

@@ -1,7 +1,13 @@
 package com.lingmu0.JeiPlusPlusMod.client;
 
 import com.lingmu0.JeiPlusPlusMod.Ae2ChemicalCompat;
+import mezz.jei.api.ingredients.IIngredientType;
 import mezz.jei.api.ingredients.ITypedIngredient;
+import mezz.jei.api.recipe.IFocus;
+import mezz.jei.api.recipe.IFocusFactory;
+import mezz.jei.api.recipe.RecipeIngredientRole;
+import mezz.jei.api.runtime.IIngredientManager;
+import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -13,11 +19,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
 
-/** Adapts a JEI chemical ingredient to the tree's stack and quantity model. */
+/** Adapts Mekanism JEI chemical ingredients (gas, infusion, pigment, slurry) to the tree model. */
 final class MekanismChemicalIngredient {
     private record Chemical(String key, Object value, ITypedIngredient<?> typed, long amount) {}
 
-    private static final String STACK = "mekanism.api.chemical.infuse.InfusionStack";
+    private static final String GAS_STACK = "mekanism.api.chemical.gas.GasStack";
+    private static final String INFUSION_STACK = "mekanism.api.chemical.infuse.InfusionStack";
+    private static final String PIGMENT_STACK = "mekanism.api.chemical.pigment.PigmentStack";
+    private static final String SLURRY_STACK = "mekanism.api.chemical.slurry.SlurryStack";
+    private static final String KEY_PREFIX = "mek_chemical:";
     private static final Map<ItemStack, Chemical> DISPLAY = new WeakHashMap<>();
 
     private MekanismChemicalIngredient() {}
@@ -26,9 +36,20 @@ final class MekanismChemicalIngredient {
         DISPLAY.clear();
     }
 
+    static boolean isChemicalClass(String className) {
+        return INFUSION_STACK.equals(className)
+            || GAS_STACK.equals(className)
+            || PIGMENT_STACK.equals(className)
+            || SLURRY_STACK.equals(className);
+    }
+
+    static boolean isChemicalKey(String key) {
+        return key != null && key.startsWith(KEY_PREFIX);
+    }
+
     static boolean isChemical(ITypedIngredient<?> typed) {
         return typed != null && typed.getIngredient() != null
-            && STACK.equals(typed.getIngredient().getClass().getName());
+            && isChemicalClass(typed.getIngredient().getClass().getName());
     }
 
     static Optional<ItemStack> fromIngredient(ITypedIngredient<?> typed) {
@@ -48,12 +69,55 @@ final class MekanismChemicalIngredient {
         if (!Ae2ChemicalCompat.isChemicalKey(key)) return Optional.empty();
         try {
             Object value = key.getClass().getMethod("getStack").invoke(key);
-            if (value == null || !STACK.equals(value.getClass().getName())) return Optional.empty();
+            if (value == null || !isChemicalClass(value.getClass().getName())) return Optional.empty();
             String id = keyOf(value);
             return id.isEmpty() ? Optional.empty() : Optional.of(create(new Chemical(id, value, null, 1), 1));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
             return Optional.empty();
         }
+    }
+
+    static Optional<IFocus<?>> createOutputFocus(IJeiRuntime runtime, ItemStack stack) {
+        var ingredient = typed(stack);
+        if (runtime == null || ingredient.isEmpty()) return Optional.empty();
+        try {
+            return Optional.of(createOutputFocus(runtime.getJeiHelpers().getFocusFactory(), ingredient.get()));
+        } catch (RuntimeException ignored) {
+            return Optional.empty();
+        }
+    }
+
+    private static <T> IFocus<T> createOutputFocus(IFocusFactory factory, ITypedIngredient<T> ingredient) {
+        return factory.createFocus(RecipeIngredientRole.OUTPUT, ingredient.getType(), ingredient.getIngredient());
+    }
+
+    static Optional<ItemStack> representativeForKey(String key) {
+        if (!isChemicalKey(key)) return Optional.empty();
+        IJeiRuntime runtime = DirectoryRecipePlugin.getJeiRuntime();
+        if (runtime == null) return Optional.empty();
+        IIngredientManager manager = runtime.getIngredientManager();
+        for (IIngredientType<?> type : manager.getRegisteredIngredientTypes()) {
+            if (!isChemicalClass(type.getIngredientClass().getName())) continue;
+            Optional<ItemStack> found = findRepresentative(manager, type, key);
+            if (found.isPresent()) return found;
+        }
+        return Optional.empty();
+    }
+
+    private static <T> Optional<ItemStack> findRepresentative(IIngredientManager manager, IIngredientType<T> type, String key) {
+        for (T value : manager.getAllIngredients(type)) {
+            if (value == null) continue;
+            try {
+                if (key.equals(keyOf(value))) {
+                    Optional<ITypedIngredient<T>> typed = manager.createTypedIngredient(type, value);
+                    if (typed.isPresent()) {
+                        return Optional.of(create(new Chemical(key, value, typed.get(), 1), 1));
+                    }
+                }
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+            }
+        }
+        return Optional.empty();
     }
 
     static long amountOf(Object chemical) throws ReflectiveOperationException {
@@ -62,7 +126,12 @@ final class MekanismChemicalIngredient {
 
     static String keyOf(Object chemical) throws ReflectiveOperationException {
         Object id = chemical.getClass().getMethod("getTypeRegistryName").invoke(chemical);
-        return id == null ? "" : "mek_chemical:" + id;
+        if (id == null) return "";
+        String className = chemical.getClass().getName();
+        if (GAS_STACK.equals(className)) return KEY_PREFIX + "gas:" + id;
+        if (PIGMENT_STACK.equals(className)) return KEY_PREFIX + "pigment:" + id;
+        if (SLURRY_STACK.equals(className)) return KEY_PREFIX + "slurry:" + id;
+        return KEY_PREFIX + id;
     }
 
     private static ItemStack create(Chemical chemical, int amount) {
@@ -111,7 +180,7 @@ final class MekanismChemicalIngredient {
     }
 
     private static <T> void renderTyped(GuiGraphics graphics,
-                                        mezz.jei.api.runtime.IIngredientManager manager,
+                                        IIngredientManager manager,
                                         ITypedIngredient<T> ingredient, int x, int y) {
         manager.getIngredientRenderer(ingredient.getType()).render(graphics, ingredient.getIngredient(), x, y);
     }
