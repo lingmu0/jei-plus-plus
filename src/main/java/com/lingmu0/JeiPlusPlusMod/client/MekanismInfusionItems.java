@@ -10,12 +10,22 @@ import java.util.List;
 
 /** Optional Mekanism integration; uses the loaded conversion recipes, including datapack changes. */
 final class MekanismInfusionItems {
+    private static final String INFUSION_STACK = "mekanism.api.chemical.infuse.InfusionStack";
+    private static final String GAS_STACK = "mekanism.api.chemical.gas.GasStack";
+
     private MekanismInfusionItems() {}
 
     static List<ItemStack> alternatives(ITypedIngredient<?> ingredient) {
         if (ingredient == null) return List.of();
         Object chemical = ingredient.getIngredient();
-        if (chemical == null || !chemical.getClass().getName().equals("mekanism.api.chemical.infuse.InfusionStack")) {
+        if (chemical == null) return List.of();
+        String className = chemical.getClass().getName();
+        String recipeTypeField;
+        if (INFUSION_STACK.equals(className)) {
+            recipeTypeField = "INFUSION_CONVERSION";
+        } else if (GAS_STACK.equals(className)) {
+            recipeTypeField = "GAS_CONVERSION";
+        } else {
             return List.of();
         }
         var level = Minecraft.getInstance().level;
@@ -25,7 +35,7 @@ final class MekanismInfusionItems {
             long needed = ((Number) call(chemical, "getAmount")).longValue();
             if (type == null || needed <= 0) return List.of();
             Object registered = Class.forName("mekanism.common.recipe.MekanismRecipeType")
-                .getField("INFUSION_CONVERSION").get(null);
+                .getField(recipeTypeField).get(null);
             Object recipeType = call(registered, "getRecipeType");
             Object recipes = call(recipeType, "getRecipes", level);
             if (!(recipes instanceof Iterable<?> all)) return List.of();

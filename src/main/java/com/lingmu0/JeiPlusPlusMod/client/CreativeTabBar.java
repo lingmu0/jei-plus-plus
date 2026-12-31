@@ -5,11 +5,10 @@ import com.mojang.blaze3d.platform.InputConstants;
 import mezz.jei.common.util.ImmutableRect2i;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 import java.util.List;
 import java.util.Optional;
@@ -63,31 +62,36 @@ public final class CreativeTabBar {
         }
         int start = page * capacity;
 
-        guiGraphics.fill(
-            RenderType.guiOverlay(),
+        CreativeTabTextures.drawNineSlice(
+            guiGraphics,
+            CreativeTabTextures.BAR_BACKGROUND,
             area.getX(),
             area.getY(),
-            area.getX() + area.getWidth(),
-            area.getY() + area.getHeight(),
-            0xD0202020
+            area.getWidth(),
+            area.getHeight(),
+            SLOT_SIZE,
+            HEIGHT,
+            2
         );
 
         for (int slot = 0; slot < capacity && start + slot < total; slot++) {
             int tabIndex = start + slot;
             int x = getTabX(area, slot, capacity);
-            if (tabIndex == selected) {
-                guiGraphics.fill(
-                    RenderType.guiOverlay(),
-                    x,
-                    area.getY(),
-                    x + SLOT_SIZE,
-                    area.getY() + HEIGHT,
-                    0xD0FFFFFF
-                );
-            }
-            ItemStack icon = getIcon(tabs, tabIndex);
-            if (!icon.isEmpty()) {
-                guiGraphics.renderItem(icon, x + 1, area.getY() + 1);
+            boolean hovered = !source.jeiPlusPlus$isCreativeTabSelectorOpen()
+                && isInside(area, x, mouseX, mouseY);
+            ResourceLocation tabTexture = tabIndex == selected
+                ? CreativeTabTextures.TAB_SELECTED
+                : hovered
+                    ? CreativeTabTextures.TAB_HOVERED
+                    : CreativeTabTextures.TAB;
+            CreativeTabTextures.drawTexture(guiGraphics, tabTexture, x, area.getY(), SLOT_SIZE, HEIGHT);
+            if (tabIndex == 0) {
+                CreativeTabTextures.drawTexture(guiGraphics, CreativeTabTextures.TAB_ALL, x + 1, area.getY() + 1, 16, 16);
+            } else {
+                ItemStack icon = getIcon(tabs, tabIndex);
+                if (!icon.isEmpty()) {
+                    guiGraphics.renderItem(icon, x + 1, area.getY() + 1);
+                }
             }
         }
 
@@ -298,33 +302,25 @@ public final class CreativeTabBar {
         boolean enabled,
         boolean hovered
     ) {
-        int background = hovered && enabled ? 0xFF777777 : enabled ? 0xFF555555 : 0xFF303030;
-        int border = enabled ? 0xFFB0B0B0 : 0xFF555555;
-        int arrow = enabled ? 0xFFFFFFFF : 0xFF707070;
-        guiGraphics.fill(RenderType.guiOverlay(), x, y, x + SLOT_SIZE, y + HEIGHT, background);
-        guiGraphics.fill(RenderType.guiOverlay(), x, y, x + SLOT_SIZE, y + 1, border);
-        guiGraphics.fill(RenderType.guiOverlay(), x, y + HEIGHT - 1, x + SLOT_SIZE, y + HEIGHT, border);
-        guiGraphics.fill(RenderType.guiOverlay(), x, y, x + 1, y + HEIGHT, border);
-        guiGraphics.fill(RenderType.guiOverlay(), x + SLOT_SIZE - 1, y, x + SLOT_SIZE, y + HEIGHT, border);
+        ResourceLocation texture;
         if (left) {
-            // Point and shaft share the slot's centre (9, 9).
-            guiGraphics.fill(RenderType.guiOverlay(), x + 5, y + 8, x + 8, y + 10, arrow);
-            guiGraphics.fill(RenderType.guiOverlay(), x + 6, y + 7, x + 8, y + 11, arrow);
-            guiGraphics.fill(RenderType.guiOverlay(), x + 7, y + 6, x + 9, y + 12, arrow);
-            guiGraphics.fill(RenderType.guiOverlay(), x + 8, y + 8, x + 13, y + 10, arrow);
+            texture = !enabled
+                ? CreativeTabTextures.PREV_DISABLED
+                : hovered
+                    ? CreativeTabTextures.PREV_HOVERED
+                    : CreativeTabTextures.PREV;
         } else {
-            guiGraphics.fill(RenderType.guiOverlay(), x + 10, y + 8, x + 13, y + 10, arrow);
-            guiGraphics.fill(RenderType.guiOverlay(), x + 10, y + 7, x + 12, y + 11, arrow);
-            guiGraphics.fill(RenderType.guiOverlay(), x + 9, y + 6, x + 11, y + 12, arrow);
-            guiGraphics.fill(RenderType.guiOverlay(), x + 5, y + 8, x + 10, y + 10, arrow);
+            texture = !enabled
+                ? CreativeTabTextures.NEXT_DISABLED
+                : hovered
+                    ? CreativeTabTextures.NEXT_HOVERED
+                    : CreativeTabTextures.NEXT;
         }
+        CreativeTabTextures.drawTexture(guiGraphics, texture, x, y, SLOT_SIZE, HEIGHT);
     }
 
     private static ItemStack getIcon(List<CreativeModeTab> tabs, int index) {
-        if (index == 0) {
-            return Items.CRAFTING_TABLE.getDefaultInstance();
-        }
-        if (index - 1 < tabs.size()) {
+        if (index > 0 && index - 1 < tabs.size()) {
             return tabs.get(index - 1).getIconItem();
         }
         return ItemStack.EMPTY;
